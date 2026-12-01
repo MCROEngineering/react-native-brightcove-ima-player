@@ -11,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
 import androidx.core.view.ViewCompat;
 import androidx.media3.common.PlaybackParameters;
+import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
@@ -25,6 +26,8 @@ import com.brightcove.player.event.EventEmitter;
 import com.brightcove.player.event.EventListener;
 import com.brightcove.player.event.EventType;
 import com.brightcove.player.mediacontroller.BrightcoveMediaController;
+import com.brightcove.player.playback.ExoMediaPlayback;
+import com.brightcove.player.playback.MediaPlayback;
 import com.brightcove.player.model.Video;
 import com.brightcove.player.network.HttpRequestConfig;
 import com.brightcove.player.pictureinpicture.PictureInPictureManager;
@@ -593,6 +596,17 @@ public class BrightcoveIMAPlayerView extends RelativeLayout implements Lifecycle
   @Override
   public void onHostResume() {
     ensurePlaybackControls();
+    if (this.isAudioOnly) return;
+
+    // Lock-screen Play can resume ExoPlayer while Brightcove's progress updates are stopped.
+    MediaPlayback<ExoPlayer> playback = this.brightcoveVideoView.getPlayback();
+    if (!(playback instanceof ExoMediaPlayback)) return;
+    ExoPlayer player = playback.getPlayer();
+    if (player == null || !player.getPlayWhenReady()) return;
+    int state = player.getPlaybackState();
+    if (state == Player.STATE_READY || state == Player.STATE_BUFFERING) {
+      ((ExoMediaPlayback) playback).onHandlePlayPauseAction(ExoMediaPlayback.ACTION_PLAY);
+    }
   }
 
   @Override
