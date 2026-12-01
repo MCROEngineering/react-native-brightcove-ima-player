@@ -479,9 +479,7 @@ public class BrightcoveIMAPlayerView extends RelativeLayout implements Lifecycle
   // the view manager has applied account, policy, video and ad settings together.
   public void loadVideoIfNeeded() {
     // A Fabric view can be created after the host's resume event has already fired.
-    if (!this.isAudioOnly && this.fullScreenHandler == null) {
-      this.configurePlaybackControls(this.adsPlaying);
-    }
+    ensurePlaybackControls();
     if (this.videoNeedsReload) {
       this.loadVideo();
     }
@@ -594,10 +592,7 @@ public class BrightcoveIMAPlayerView extends RelativeLayout implements Lifecycle
 
   @Override
   public void onHostResume() {
-    // handleAppStateDidChange active
-    if (!this.isAudioOnly) {
-      this.configurePlaybackControls(this.adsPlaying);
-    }
+    ensurePlaybackControls();
   }
 
   @Override
@@ -635,12 +630,11 @@ public class BrightcoveIMAPlayerView extends RelativeLayout implements Lifecycle
     }
   }
 
-  private void configurePlaybackControls(boolean isAds) {
-    if (this.fullScreenHandler != null) {
-      this.fullScreenHandler.cleanup();
-    }
+  private void ensurePlaybackControls() {
+    // Keep the controller that received the current video's duration and progress events.
+    if (this.isAudioOnly || this.fullScreenHandler != null) return;
     this.fullScreenHandler = new FullScreenHandler(context, this.brightcoveVideoView, this);
-    this.mediaController = this.fullScreenHandler.initMediaController(this.brightcoveVideoView, isAds);
+    this.mediaController = this.fullScreenHandler.initMediaController(this.brightcoveVideoView, this.adsPlaying);
   }
 
 }
