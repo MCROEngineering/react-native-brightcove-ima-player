@@ -13,7 +13,6 @@ import android.widget.Button;
 import android.widget.RelativeLayout;
 
 import com.brightcove.player.event.Event;
-import com.brightcove.player.event.EventListener;
 import com.brightcove.player.event.EventType;
 import com.brightcove.player.mediacontroller.BrightcoveMediaController;
 import com.brightcove.player.view.BrightcoveExoPlayerVideoView;
@@ -32,11 +31,17 @@ public class FullScreenHandler implements PiPModeChangedListener {
   private boolean mExoPlayerFullscreen = false;
   private Dialog mFullScreenDialog;
   private Button fullScreenButton;
+  private final int controlBarCreatedListener;
 
   public FullScreenHandler(ThemedReactContext context, BrightcoveExoPlayerVideoView playerVideoView, RelativeLayout brightcovePlayerView) {
     this.context = context;
     this.playerVideoView = playerVideoView;
     this.brightcovePlayerView = brightcovePlayerView;
+    // PiP and configuration changes can inflate a new control bar on the same player.
+    controlBarCreatedListener = playerVideoView.getEventEmitter().on(
+      BrightcoveMediaController.CONTROL_BAR_CREATED,
+      event -> initButtons((View) event.properties.get(Event.BRIGHTCOVE_CONTROL_BAR))
+    );
     this.initFullscreenDialog();
     BrightcovePiPManagerProxy.getInstance().addPiPModeChangedListener(this);
   }
@@ -51,6 +56,7 @@ public class FullScreenHandler implements PiPModeChangedListener {
   }
 
   public void cleanup() {
+    playerVideoView.getEventEmitter().off(BrightcoveMediaController.CONTROL_BAR_CREATED, controlBarCreatedListener);
     BrightcovePiPManagerProxy.getInstance().removePiPModeChangedListener(this);
   }
 
@@ -66,25 +72,18 @@ public class FullScreenHandler implements PiPModeChangedListener {
       mediaController = new BrightcoveMediaController(brightcoveVideoView, R.layout.nzh_media_controller);
     }
     brightcoveVideoView.setMediaController(mediaController);
-    initButtons(brightcoveVideoView);
-
-    // This event is sent by the BrightcovePlayer Activity when the onConfigurationChanged has been called.
-    brightcoveVideoView.getEventEmitter().on(EventType.CONFIGURATION_CHANGED, new EventListener() {
-      @Override
-      public void processEvent(Event event) {
-        initButtons(brightcoveVideoView);
-      }
-    });
-
     return mediaController;
   }
 
-  private void initButtons(final BrightcoveExoPlayerVideoView brightcoveVideoView) {
+  private void initButtons(View controlBar) {
     Typeface font = Typeface.createFromAsset(context.getAssets(), FONT_AWESOME);
-    fullScreenButton = (Button) brightcoveVideoView.findViewById(R.id.full_screen_custom);
+    fullScreenButton = controlBar.findViewById(R.id.full_screen_custom);
 
     if (fullScreenButton != null) {
       fullScreenButton.setTypeface(font);
+      fullScreenButton.setText(mExoPlayerFullscreen
+        ? R.string.nzh_brightcove_controls_exit_full_screen
+        : R.string.nzh_brightcove_controls_enter_full_screen);
       fullScreenButton.setOnClickListener(new View.OnClickListener() {
         @Override
         public void onClick(View v) {
@@ -97,13 +96,13 @@ public class FullScreenHandler implements PiPModeChangedListener {
       });
     }
 
-    final Button rewind = (Button) brightcoveVideoView.findViewById(R.id.rewind_custom);
+    final Button rewind = controlBar.findViewById(R.id.rewind_custom);
     if (rewind != null) {
       rewind.setTypeface(font);
       rewind.setOnClickListener(new View.OnClickListener() {
         @Override
         public void onClick(View v) {
-          brightcoveVideoView.seekTo(0);
+          playerVideoView.seekTo(0);
         }
       });
     }
@@ -166,7 +165,9 @@ public class FullScreenHandler implements PiPModeChangedListener {
     ((ViewGroup) playerVideoView.getParent()).removeView(playerVideoView);
     brightcovePlayerView.addView(playerVideoView);
     playerVideoView.setLayoutParams(new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
-    fullScreenButton.setText(R.string.nzh_brightcove_controls_enter_full_screen);
+    if (fullScreenButton != null) {
+      fullScreenButton.setText(R.string.nzh_brightcove_controls_enter_full_screen);
+    }
     mExoPlayerFullscreen = false;
     mFullScreenDialog.dismiss();
     final BrightcoveMediaController mediaController = this.playerVideoView.getBrightcoveMediaController();
